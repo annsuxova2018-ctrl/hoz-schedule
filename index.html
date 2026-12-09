@@ -185,6 +185,60 @@
 const STORAGE_KEY = 'hoz_schedule_v2';
 
 let data = loadData();
+// ====== ПОДКЛЮЧЕНИЕ FIREBASE ======
+const firebaseConfig = {
+  apiKey: "AIzaSyBz2b3VeVV7D9oor9vQITAcL26ediCWtMo",
+  authDomain: "hoz-schedule.firebaseapp.com",
+  databaseURL: "https://hoz-schedule-default-rtdb.firebaseio.com",
+  projectId: "hoz-schedule",
+  storageBucket: "hoz-schedule.firebasestorage.app",
+  messagingSenderId: "825221892117",
+  appId: "1:825221892117:web:060f677953598a8944261c"
+};
+
+// Загружаем Firebase SDK динамически
+const firebaseScript = document.createElement('script');
+firebaseScript.src = "https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js";
+document.head.appendChild(firebaseScript);
+
+const firebaseDbScript = document.createElement('script');
+firebaseDbScript.src = "https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js";
+document.head.appendChild(firebaseDbScript);
+
+// Ждем загрузки скриптов и инициализируем
+setTimeout(() => {
+  if (window.firebase) {
+    firebase.initializeApp(firebaseConfig);
+    window.firebaseDb = firebase.database();
+    window.firebaseRef = window.firebaseDb.ref('schedule');
+    
+    // Подписываемся на изменения в облаке
+    window.firebaseRef.on('value', (snapshot) => {
+      const cloudData = snapshot.val();
+      if (cloudData) {
+        window.cloudData = cloudData;
+        // Если данные пришли, обновляем таблицу
+        if (typeof data !== 'undefined') {
+          data = cloudData;
+          if (typeof render === 'function') render();
+        }
+      } else {
+        // Если база пуста, загружаем туда текущие данные
+        if (typeof data !== 'undefined') {
+           window.firebaseRef.set(data);
+        }
+      }
+    });
+  }
+}, 1000);
+
+// Переопределяем функцию сохранения
+window.saveData = function() {
+  if (window.firebaseRef && typeof data !== 'undefined') {
+    window.firebaseRef.set(data);
+  }
+};
+// ==================================
 
 function defaultData() {
   return {
@@ -239,8 +293,12 @@ function loadData() {
   return defaultData();
 }
 
-function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
-
+function saveData() {
+  if (window.firebaseRef) {
+    window.firebaseRef.set(data);
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); 
+}
 /* ============ РЕНДЕР ============ */
 function render() {
   const headerRow = document.getElementById('header-row');
