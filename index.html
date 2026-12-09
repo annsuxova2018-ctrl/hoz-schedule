@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Расписание хозяйственного отдела</title>
+<style>
+  * { box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+  body { background: #f4f6f8; padding: 20px; color: #2c3e50; }
+
+  h1 { text-align: center; font-size: 22px; margin-bottom: 5px; }
+  .subtitle { text-align: center; color: #7f8c8d; margin-bottom: 8px; font-size: 13px; }
+
+  .toolbar {
+    display: flex; justify-content: center; gap: 10px;
+    margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .toolbar button {
+    padding: 8px 16px; border: none; border-radius: 6px;
+    font-size: 13px; cursor: pointer; color: #fff; transition: background .2s;
+  }
+  .btn-add { background: #27ae60; }
+  .btn-add:hover { background: #219150; }
+  .btn-reset { background: #c0392b; }
+  .btn-reset:hover { background: #a93226; }
+
+  table {
+    width: 100%; border-collapse: collapse; background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    border-radius: 8px; overflow: hidden;
+  }
+  th, td {
+    border: 1px solid #e1e6ea; padding: 10px;
+    vertical-align: top; font-size: 14px;
+  }
+  thead th {
+    background: #34495e; color: #fff; font-weight: 600;
+    text-align: center; font-size: 14px; position: relative;
+  }
+  thead th.emp-name { cursor: pointer; }
+  thead th.emp-name:hover { background: #3d566e; }
+  thead th.col-reasons { background: #7f8c8d; }
+
+  .row-label {
+    background: #ecf0f1; font-weight: 600;
+    width: 160px; text-align: left; font-size: 13px;
+  }
+  .priority-cell { background: #fdf2f0; }
+  .month-cell    { background: #f0f6fb; }
+  .news-cell     { background: #fffbe6; }
+  .reasons-cell  { background: #f5f5f5; font-size: 13px; }
+
+  ul { margin: 0; padding-left: 0; list-style: none; }
+
+  /* ====== задача ====== */
+  .task-item {
+    display: flex; align-items: flex-start; gap: 6px;
+    padding: 4px 6px; border-radius: 4px; margin-bottom: 4px;
+    background: rgba(255,255,255,.6);
+    transition: background .15s;
+  }
+  .task-item.important {
+    background: #ffdede;
+    border-left: 4px solid #e74c3c;
+  }
+  .task-item.done .task-text { text-decoration: line-through; color: #95a5a6; }
+
+  .task-check { margin-top: 2px; cursor: pointer; flex-shrink: 0; }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-text { cursor: text; display: block; word-break: break-word; }
+
+  .task-reason {
+    display: none;
+    margin-top: 4px;
+    width: 100%;
+    border: 1px dashed #e67e22;
+    border-radius: 4px;
+    padding: 3px 5px;
+    font-size: 12px;
+    background: #fff8f0;
+    resize: vertical;
+    min-height: 30px;
+    font-family: inherit;
+  }
+  .task-item.show-reason .task-reason { display: block; }
+
+  .task-buttons { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+  .task-buttons span {
+    cursor: pointer; font-size: 13px; line-height: 1;
+    padding: 1px 3px; border-radius: 3px;
+  }
+  .btn-important { color: #bdc3c7; }
+  .btn-important.active { color: #e74c3c; }
+  .btn-important:hover { color: #e74c3c; }
+  .del { color: #c0392b; font-weight: bold; }
+  .del:hover { color: #e74c3c; }
+
+  .add-task-btn {
+    background: none; border: none; color: #2980b9;
+    cursor: pointer; font-size: 12px; padding: 4px 0 0;
+  }
+  .add-task-btn:hover { text-decoration: underline; }
+
+  /* ====== новости ====== */
+  .news-item {
+    background: #fff; border: 1px solid #f1e7a3;
+    border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .news-text { word-break: break-word; cursor: text; }
+  .news-meta { font-size: 11px; color: #999; margin-top: 2px; }
+  .news-answer {
+    margin-top: 5px; padding: 5px 7px;
+    background: #eafaf1; border-left: 3px solid #27ae60;
+    border-radius: 3px; font-size: 12px;
+  }
+  .news-answer-label { font-weight: 600; color: #27ae60; font-size: 11px; }
+  .news-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .news-actions button {
+    background: none; border: none; cursor: pointer;
+    font-size: 11px; padding: 0; color: #2980b9;
+  }
+  .news-actions button:hover { text-decoration: underline; }
+  .news-actions button.delete { color: #c0392b; }
+
+  .col-del {
+    position: absolute; top: 2px; right: 4px;
+    color: #e74c3c; cursor: pointer; font-size: 12px;
+    display: none;
+  }
+  thead th.emp-name:hover .col-del { display: inline; }
+
+  .legend {
+    text-align: center; font-size: 12px; color: #7f8c8d;
+    margin-bottom: 12px;
+  }
+  .legend span { margin: 0 8px; }
+</style>
+</head>
+<body>
+
+<h1>Расписание хозяйственного отдела</h1>
+<div class="subtitle">Двойной клик — редактировать · изменения сохраняются автоматически</div>
+<div class="legend">
+  <span>☑ галочка — выполнено</span>
+  <span>🔴 важная задача</span>
+  <span>✎ причина невыполнения</span>
+  <span>💬 новости</span>
+</div>
+
+<div class="toolbar">
+  <button class="btn-add" onclick="addEmployeeColumn()">➕ Добавить сотрудника</button>
+  <button class="btn-reset" onclick="resetAll()">🗑 Сбросить всё</button>
+</div>
+
+<table>
+  <thead>
+    <tr id="header-row">
+      <th style="width:150px;">Категория</th>
+      <!-- колонки сотрудников -->
+      <th class="col-reasons" style="width:220px;">📋 Причины невыполнения</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr id="row-priority">
+      <td class="row-label">🔥 Приоритетные задачи</td>
+    </tr>
+    <tr id="row-month">
+      <td class="row-label">📅 Задачи на месяц</td>
+    </tr>
+    <tr id="row-news">
+      <td class="row-label">💬 Новости / вопросы</td>
+    </tr>
+  </tbody>
+</table>
+
+<script>
+/* ============ ХРАНИЛИЩЕ ============ */
+const STORAGE_KEY = 'hoz_schedule_v2';
+
+let data = loadData();
+
+function defaultData() {
+  return {
+    employees: [
+      { name: 'Никита',
+        priority: [{ text: 'Срочный ремонт сантехники', done: false, important: true, reason: '' }],
+        month:    [{ text: 'Инвентаризация склада', done: false, important: false, reason: '' },
+                   { text: 'Плановый осмотр помещений', done: false, important: false, reason: '' }],
+        news:     [] },
+      { name: 'Игорь',
+        priority: [{ text: 'Закупка расходников', done: false, important: false, reason: '' }],
+        month:    [{ text: 'Замена ламп в коридорах', done: false, important: false, reason: '' }],
+        news:     [] },
+      { name: 'Влад',
+        priority: [{ text: 'Подготовка к проверке', done: false, important: false, reason: '' }],
+        month:    [{ text: 'Уборка территории', done: false, important: false, reason: '' },
+                   { text: 'Проверка пожарного инвентаря', done: false, important: false, reason: '' }],
+        news:     [] }
+    ]
+  };
+}
+
+// миграция старого формата (строки → объекты)
+function normalize(data) {
+  data.employees.forEach(emp => {
+    ['priority', 'month'].forEach(type => {
+      if (!Array.isArray(emp[type])) emp[type] = [];
+      emp[type] = emp[type].map(t => {
+        if (typeof t === 'string') return { text: t, done: false, important: false, reason: '' };
+        return {
+          text: t.text || '',
+          done: !!t.done,
+          important: !!t.important,
+          reason: t.reason || ''
+        };
+      });
+    });
+    if (!Array.isArray(emp.news)) emp.news = [];
+    emp.news = emp.news.map(n => ({
+      text: n.text || '',
+      answer: n.answer || ''
+    }));
+  });
+  return data;
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return normalize(JSON.parse(raw));
+  } catch (e) {}
+  return defaultData();
+}
+
+function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+/* ============ РЕНДЕР ============ */
+function render() {
+  const headerRow = document.getElementById('header-row');
+  const rowPriority = document.getElementById('row-priority');
+  const rowMonth = document.getElementById('row-month');
+  const rowNews = document.getElementById('row-news');
+  const reasonsTh = headerRow.querySelector('.col-reasons');
+
+  // очищаем всё, кроме метки и столбца причин (переставим заново)
+  [...headerRow.children].forEach(el => { if (!el.classList.contains('col-reasons') && el.tagName !== 'TH' || el.textContent === 'Категория') {} });
+  // Проще: пересобрать шапку
+  headerRow.innerHTML = '<th style="width:150px;">Категория</th>';
+  [...rowPriority.children].slice(1).forEach(el => el.remove());
+  [...rowMonth.children].slice(1).forEach(el => el.remove());
+  [...rowNews.children].slice(1).forEach(el => el.remove());
+
+  data.employees.forEach((emp, empIndex) => {
+    // ----- заголовок -----
+    const th = document.createElement('th');
+    th.className = 'emp-name';
+    th.title = 'Двойной клик — переименовать';
+    th.innerHTML = `<span class="name-text">${escapeHtml(emp.name)}</span>
+                    <span class="col-del" title="Удалить сотрудника">✕</span>`;
+    th.querySelector('.name-text').addEventListener('dblclick', () => renameEmployee(empIndex));
+    th.querySelector('.col-del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (confirm(`Удалить сотрудника «${emp.name}» и все его данные?`)) {
+        data.employees.splice(empIndex, 1);
+        saveData(); render();
+      }
+    });
+    headerRow.appendChild(th);
+
+    // ----- строки задач -----
+    rowPriority.appendChild(buildTaskCell(empIndex, 'priority', 'priority-cell'));
+    rowMonth.appendChild(buildTaskCell(empIndex, 'month', 'month-cell'));
+    rowNews.appendChild(buildNewsCell(empIndex));
+  });
+
+  // ----- общий столбец причин -----
+  const reasonsTh2 = document.createElement('th');
+  reasonsTh2.className = 'col-reasons';
+  reasonsTh2.style.width = '220px';
+  reasonsTh2.textContent = '📋 Причины невыполнения';
+  headerRow.appendChild(reasonsTh2);
+
+  rowPriority.appendChild(buildReasonsCell());
+  rowMonth.appendChild(buildReasonsCell());
+  rowNews.appendChild(buildReasonsCell(true)); // пустая
+}
+
+/* ============ ЯЧЕЙКА С ЗАДАЧАМИ ============ */
+function buildTaskCell(empIndex, type, cls) {
+  const td = document.createElement('td');
+  td.className = cls;
+
+  const ul = document.createElement('ul');
+  data.employees[empIndex][type].forEach((task, taskIndex) => {
+    ul.appendChild(buildTaskItem(empIndex, type, taskIndex, task));
+  });
+  td.appendChild(ul);
+
+  const btn = document.createElement('button');
+  btn.className = 'add-task-btn';
+  btn.textContent = '+ добавить';
+  btn.addEventListener('click', () => addTask(empIndex, type));
+  td.appendChild(btn);
+  return td;
+}
+
+function buildTaskItem(empIndex, type, taskIndex, task) {
+  const li = document.createElement('li');
+  li.className = 'task-item';
+  if (task.important) li.classList.add('important');
+  if (task.done) li.classList.add('done');
+  if (!task.done && task.reason) li.classList.add('show-reason');
+
+  // галочка
+  const check = document.createElement('input');
+  check.type = 'checkbox';
+  check.className = 'task-check';
+  check.checked = task.done;
+  check.title = 'Отметить как выполнено';
+  check.addEventListener('change', () => {
+    task.done = check.checked;
+    if (!task.done) {
+      li.classList.add('show-reason');
+    } else {
+      li.classList.remove('show-reason');
+    }
+    li.classList.toggle('done', task.done);
+    saveData(); renderReasonsOnly(); // пересобрать только причины
+  });
+
+  // тело: текст + причина
+  const body = document.createElement('div');
+  body.className = 'task-body';
+
+  const span = document.createElement('span');
+  span.className = 'task-text';
+  span.textContent = task.text;
+  span.title = 'Двойной клик — изменить';
+  span.addEventListener('dblclick', () => editTaskText(empIndex, type, taskIndex));
+  body.appendChild(span);
+
+  const reason = document.createElement('textarea');
+  reason.className = 'task-reason';
+  reason.placeholder = 'Укажите причину невыполнения…';
+  reason.value = task.reason || '';
+  reason.addEventListener('input', () => {
+    task.reason = reason.value;
+    saveData();
+    renderReasonsOnly();
+  });
+  body.appendChild(reason);
+
+  // кнопки
+  const buttons = document.createElement('div');
+  buttons.className = 'task-buttons';
+
+  const imp = document.createElement('span');
+  imp.className = 'btn-important' + (task.important ? ' active' : '');
+  imp.textContent = '🔴';
+  imp.title = 'Сделать важной';
+  imp.addEventListener('click', () => {
+    task.important = !task.important;
+    saveData(); render();
+  });
+
+  const del = document.createElement('span');
+  del.className = 'del';
+  del.textContent = '×';
+  del.title = 'Удалить задачу';
+  del.addEventListener('click', () => {
+    data.employees[empIndex][type].splice(taskIndex, 1);
+    saveData(); render();
+  });
+
+  buttons.appendChild(imp);
+  buttons.appendChild(del);
+
+  li.appendChild(check);
+  li.appendChild(body);
+  li.appendChild(buttons);
+  return li;
+}
+
+/* ============ НОВОСТИ ============ */
+function buildNewsCell(empIndex) {
+  const td = document.createElement('td');
+  td.className = 'news-cell';
+
+  const emp = data.employees[empIndex];
+  emp.news.forEach((item, newsIndex) => {
+    const box = document.createElement('div');
+    box.className = 'news-item';
+
+    const text = document.createElement('div');
+    text.className = 'news-text';
+    text.textContent = item.text;
+    text.title = 'Двойной клик — изменить';
+    text.addEventListener('dblclick', () => editNewsText(empIndex, newsIndex));
+    box.appendChild(text);
+
+    // ответ
+    if (item.answer) {
+      const ans = document.createElement('div');
+      ans.className = 'news-answer';
+      ans.innerHTML = `<div class="news-answer-label">Ответ руководителя:</div>
+                       <div class="news-answer-text">${escapeHtml(item.answer)}</div>`;
+      const ansText = ans.querySelector('.news-answer-text');
+      ansText.title = 'Двойной клик — изменить ответ';
+      ansText.addEventListener('dblclick', () => editNewsAnswer(empIndex, newsIndex));
+      box.appendChild(ans);
+    }
+
+    // действия
+    const actions = document.createElement('div');
+    actions.className = 'news-actions';
+
+    const answerBtn = document.createElement('button');
+    answerBtn.textContent = item.answer ? '✎ изменить ответ' : '💬 ответить';
+    answerBtn.addEventListener('click', () => editNewsAnswer(empIndex, newsIndex));
+    actions.appendChild(answerBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'delete';
+    delBtn.textContent = '✕ удалить';
+    delBtn.addEventListener('click', () => {
+      if (confirm('Удалить эту запись?')) {
+        emp.news.splice(newsIndex, 1);
+        saveData(); render();
+      }
+    });
+    actions.appendChild(delBtn);
+
+    box.appendChild(actions);
+    td.appendChild(box);
+  });
+
+  const btn = document.createElement('button');
+  btn.className = 'add-task-btn';
+  btn.textContent = '+ добавить вопрос';
+  btn.addEventListener('click', () => addNews(empIndex));
+  td.appendChild(btn);
+  return td;
+}
+
+/* ============ ОБЩИЙ СТОЛБЕЦ ПРИЧИН ============ */
+function buildReasonsCell(empty) {
+  const td = document.createElement('td');
+  td.className = 'reasons-cell';
+  if (empty) return td;
+
+  data.employees.forEach(emp => {
+    const list = [];
+    ['priority', 'month'].forEach(type => {
+      emp[type].forEach(t => {
+        if (!t.done && t.reason && t.reason.trim()) {
+          list.push(`<b>${escapeHtml(emp.name)}</b>: «${escapeHtml(t.text)}» — <i>${escapeHtml(t.reason)}</i>`);
+        }
+      });
+    });
+    if (list.length) {
+      const div = document.createElement('div');
+      div.style.marginBottom = '6px';
+      div.innerHTML = list.join('<br>');
+      td.appendChild(div);
+    }
+  });
+
+  if (!td.children.length) {
+    td.innerHTML = '<span style="color:#bbb;font-size:12px;">нет причин</span>';
+  }
+  return td;
+}
+
+// пересобрать только столбец причин (без полной перерисовки — чтобы не терять фокус)
+function renderReasonsOnly() {
+  const rowPriority = document.getElementById('row-priority');
+  const rowMonth = document.getElementById('row-month');
+
+  [rowPriority, rowMonth].forEach(row => {
+    const last = row.lastElementChild;
+    if (last && last.classList.contains('reasons-cell')) {
+      const fresh = buildReasonsCell();
+      row.replaceChild(fresh, last);
+    }
+  });
+}
+
+/* ============ ДЕЙСТВИЯ ============ */
+function addTask(empIndex, type) {
+  data.employees[empIndex][type].push({ text: 'Новая задача', done: false, important: false, reason: '' });
+  saveData(); render();
+  // открыть на редактирование последнюю
+  const rows = type === 'priority' ? 'row-priority' : 'row-month';
+  const cells = document.getElementById(rows).querySelectorAll('td');
+  const cell = cells[empIndex + 1];
+  const items = cell.querySelectorAll('.task-text');
+  const last = items[items.length - 1];
+  if (last) last.dispatchEvent(new Event('dblclick'));
+}
+
+function editTaskText(empIndex, type, taskIndex) {
+  const rows = type === 'priority' ? 'row-priority' : 'row-month';
+  const cell = document.getElementById(rows).querySelectorAll('td')[empIndex + 1];
+  const spans = cell.querySelectorAll('.task-text');
+  const span = spans[taskIndex];
+  if (!span) return;
+
+  span.contentEditable = 'true';
+  span.focus();
+  selectAll(span);
+
+  const finish = () => {
+    span.contentEditable = 'false';
+    const val = span.textContent.trim();
+    if (!val) {
+      data.employees[empIndex][type].splice(taskIndex, 1);
+    } else {
+      data.employees[empIndex][type][taskIndex].text = val;
+    }
+    saveData(); render();
+  };
+  span.addEventListener('blur', finish, { once: true });
+  span.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); span.blur(); }
+    if (e.key === 'Escape') { span.textContent = data.employees[empIndex][type][taskIndex].text; span.blur(); }
+  });
+}
+
+function renameEmployee(empIndex) {
+  const th = document.querySelectorAll('#header-row th.emp-name')[empIndex];
+  const span = th.querySelector('.name-text');
+  span.contentEditable = 'true';
+  span.focus();
+  selectAll(span);
+
+  const finish = () => {
+    span.contentEditable = 'false';
+    const val = span.textContent.trim() || 'Сотрудник';
+    data.employees[empIndex].name = val;
+    saveData(); render();
+  };
+  span.addEventListener('blur', finish, { once: true });
+  span.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); span.blur(); }
+    if (e.key === 'Escape') { span.textContent = data.employees[empIndex].name; span.blur(); }
+  });
+}
+
+/* ============ НОВОСТИ: действия ============ */
+function addNews(empIndex) {
+  data.employees[empIndex].news.push({ text: 'Новый вопрос', answer: '' });
+  saveData(); render();
+  const row = document.getElementById('row-news');
+  const cell = row.querySelectorAll('td')[empIndex + 1];
+  const texts = cell.querySelectorAll('.news-text');
+  const last = texts[texts.length - 1];
+  if (last) last.dispatchEvent(new Event('dblclick'));
+}
+
+function editNewsText(empIndex, newsIndex) {
+  const row = document.getElementById('row-news');
+  const cell = row.querySelectorAll('td')[empIndex + 1];
+  const texts = cell.querySelectorAll('.news-text');
+  const el = texts[newsIndex];
+  if (!el) return;
+
+  el.contentEditable = 'true';
+  el.focus();
+  selectAll(el);
+
+  const finish = () => {
+    el.contentEditable = 'false';
+    const val = el.textContent.trim();
+    if (!val) {
+      data.employees[empIndex].news.splice(newsIndex, 1);
+    } else {
+      data.employees[empIndex].news[newsIndex].text = val;
+    }
+    saveData(); render();
+  };
+  el.addEventListener('blur', finish, { once: true });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    if (e.key === 'Escape') { el.textContent = data.employees[empIndex].news[newsIndex].text; el.blur(); }
+  });
+}
+
+function editNewsAnswer(empIndex, newsIndex) {
+  const row = document.getElementById('row-news');
+  const cell = row.querySelectorAll('td')[empIndex + 1];
+  const items = cell.querySelectorAll('.news-item');
+  const item = items[newsIndex];
+  if (!item) return;
+
+  // если ответа ещё нет — создаём визуальный блок
+  let ansBox = item.querySelector('.news-answer');
+  if (!ansBox) {
+    ansBox = document.createElement('div');
+    ansBox.className = 'news-answer';
+    ansBox.innerHTML = `<div class="news-answer-label">Ответ руководителя:</div>
+                        <div class="news-answer-text"></div>`;
+    item.insertBefore(ansBox, item.querySelector('.news-actions'));
+  }
+  const target = ansBox.querySelector('.news-answer-text');
+  target.contentEditable = 'true';
+  target.textContent = data.employees[empIndex].news[newsIndex].answer || '';
+  target.focus();
+  selectAll(target);
+
+  const finish = () => {
+    target.contentEditable = 'false';
+    data.employees[empIndex].news[newsIndex].answer = target.textContent.trim();
+    saveData(); render();
+  };
+  target.addEventListener('blur', finish, { once: true });
+  target.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); target.blur(); }
+    if (e.key === 'Escape') { target.textContent = data.employees[empIndex].news[newsIndex].answer || ''; target.blur(); }
+  });
+}
+
+/* ============ ОБЩЕЕ ============ */
+function addEmployeeColumn() {
+  data.employees.push({
+    name: 'Новый сотрудник',
+    priority: [],
+    month: [],
+    news: []
+  });
+  saveData(); render();
+}
+
+function resetAll() {
+  if (confirm('Удалить ВСЕ данные и вернуть исходный пример?')) {
+    localStorage.removeItem(STORAGE_KEY);
+    data = defaultData();
+    render();
+  }
+}
+
+function selectAll(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+
+/* ============ СТАРТ ============ */
+render();
+</script>
+
+</body>
+</html>
