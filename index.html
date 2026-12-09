@@ -135,6 +135,12 @@
     margin-bottom: 12px;
   }
   .legend span { margin: 0 8px; }
+  /* Исправление для узких экранов и ПК */
+  th, td { word-break: normal; overflow-wrap: break-word; }
+  .task-text { word-break: normal; overflow-wrap: break-word; }
+  @media (min-width: 800px) {
+    body { max-width: 1200px; margin: 0 auto; }
+  }
 </style>
 </head>
 <body>
@@ -657,5 +663,20 @@ function escapeHtml(s) {
 render();
 </script>
 
-</body>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+  if (window.Telegram && window.Telegram.WebApp) {
+    const tg = window.Telegram.WebApp;
+    tg.expand(); 
+    tg.enableClosingConfirmation(); 
+    
+    const btn = document.createElement('button');
+    btn.textContent = '↗ Открыть на весь экран (в браузере)';
+    btn.style = 'display:block; width:100%; margin-bottom:10px; padding:8px; background:#3498db; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:14px;';
+    btn.onclick = () => tg.openLink(window.location.href);
+    
+    const h1 = document.querySelector('h1');
+    if (h1) h1.parentNode.insertBefore(btn, h1);
+  }
+</script></body>
 </html>
